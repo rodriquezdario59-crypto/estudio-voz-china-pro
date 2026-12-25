@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estudio Voz China Pro</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 14px; }
+    .contenedor { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 1.45rem; text-align: center; margin: 6px 0 4px; color: #38bdf8; }
+    .estado { text-align: center; font-size: 0.85rem; color: #94a3b8; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .tab-btn { padding: 12px 6px; border: none; border-radius: 10px; background: #1e293b; color: #cbd5e1; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+    .tab-btn.activo { background: #0284c7; color: #fff; }
+    .panel { display: none; background: #1e293b; padding: 16px; border-radius: 14px; }
+    .panel.activo { display: block; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin: 10px 0 6px; color: #e2e8f0; }
+    textarea, select, input {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #0f172a; color: #f8fafc; font-size: 1rem;
+    }
+    textarea { min-height: 130px; resize: vertical; }
+    .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-box { display: flex; gap: 10px; align-items: flex-start; background: #0f172a; padding: 12px; border-radius: 10px; margin-top: 12px; font-size: 0.85rem; }
+    .check-box input { width: 22px; height: 22px; margin-top: 2px; }
+    .btn-accion {
+      width: 100%; margin-top: 16px; padding: 15px; border: none; border-radius: 12px;
+      background: #10b981; color: #052e16; font-size: 1.05rem; font-weight: 800; cursor: pointer;
+    }
+    .btn-accion:disabled { opacity: 0.5; }
+    .resultado { margin-top: 16px; background: #0f172a; padding: 14px; border-radius: 12px; display: none; }
+    audio { width: 100%; margin-top: 8px; }
+    .btn-descarga {
+      display: block; text-align: center; margin-top: 10px; padding: 12px;
+      background: #38bdf8; color: #082f49; font-weight: 700; border-radius: 10px; text-decoration: none;
+    }
+    .error { color: #f87171; font-size: 0.9rem; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="contenedor">
+    <h1>Estudio Voz China Pro</h1>
+    <div class="estado" id="infoSistema">Cargando estado del servidor...</div>
+
+    <div class="tabs">
+      <button class="tab-btn activo" onclick="cambiarTab('tts', this)">Voz IA</button>
+      <button class="tab-btn" onclick="cambiarTab('clon', this)">Clonar Voz</button>
+      <button class="tab-btn" onclick="cambiarTab('edit', this)">Editor FFmpeg</button>
+    </div>
+
+    <div id="tab-tts" class="panel activo">
+      <label>Motor de Voz Libre:</label>
+      <select id="motorTts" onchange="actualizarVoces()">
+        <option value="kokoro">Kokoro-82M (China - Ultrarrápido CPU)</option>
+        <option value="edge">Voz Neuronal Alta Definición (Español)</option>
+      </select>
+
+      <label>Selecciona la Voz:</label>
+      <select id="vozTts"></select>
+
+      <label>Velocidad (<span id="lblVel">1.0</span>x):</label>
+      <input type="range" id="velTts" min="0.6" max="1.6" step="0.1" value="1.0" oninput="document.getElementById('lblVel').innerText=this.value" />
+
+      <label>Texto (sin límite de caracteres):</label>
+      <textarea id="textoTts" placeholder="Escribe o pega aquí cualquier guion, cuento o texto largo..."></textarea>
+
+      <button class="btn-accion" id="btnGen" onclick="generarVoz()">Generar Audio Ilimitado</button>
+    </div>
+
+    <div id="tab-clon" class="panel">
+      <label>1. Sube audio de muestra (5-15 segundos):</label>
+      <input type="file" id="muestraClon" accept="audio/*" />
+
+      <div class="fila">
+        <div>
+          <label>Tono (semitonos):</label>
+          <input type="number" id="tonoClon" value="0" min="-12" max="12" step="0.5" />
+        </div>
+        <div>
+          <label>Timbre (formante):</label>
+          <input type="number" id="formanteClon" value="1.0" min="0.75" max="1.30" step="0.05" />
+        </div>
+      </div>
+
+      <label>2. Texto que dirá la voz:</label>
+      <textarea id="textoClon" placeholder="Escribe lo que quieres que diga la voz adaptada..."></textarea>
+
+      <div class="check-box">
+        <input type="checkbox" id="checkEtico" />
+        <span>Confirmo que tengo permiso del dueño de la voz y no la usaré para suplantación ni engaños.</span>
+      </div>
+
+      <button class="btn-accion" id="btnClon" onclick="clonarVoz()">Generar Voz Clonada</button>
+    </div>
+    <div id="tab-edit" class="panel">
+      <label>Sube el audio a editar:</label>
+      <input type="file" id="archivoEdit" accept="audio/*" />
+
+      <div class="fila">
+        <div>
+          <label>Inicio (segundos):</label>
+          <input type="number" id="inicioEdit" value="0" min="0" step="0.5" />
+        </div>
+        <div>
+          <label>Fin (0 = completo):</label>
+          <input type="number" id="finEdit" value="0" min="0" step="0.5" />
+        </div>
+      </div>
+
+      <div class="fila">
+        <div>
+          <label>Velocidad (0.5 a 2.0):</label>
+          <input type="number" id="velEdit" value="1.0" min="0.5" max="2.0" step="0.1" />
+        </div>
+        <div>
+          <label>Tono (-12 a +12):</label>
+          <input type="number" id="tonoEdit" value="0" min="-12" max="12" step="1" />
+        </div>
+      </div>
+
+      <label>Formato de exportación:</label>
+      <select id="formatoEdit">
+        <option value="mp3">MP3 (320 kbps)</option>
+        <option value="wav">WAV (Sin pérdida)</option>
+      </select>
+
+      <button class="btn-accion" id="btnEdit" onclick="editarAudio()">Procesar con FFmpeg</button>
+    </div>
+
+    <div class="error" id="msgError"></div>
+
+    <div class="resultado" id="cajaResultado">
+      <strong>Audio listo:</strong>
+      <audio id="reproductor" controls></audio>
+      <a id="linkDescarga" class="btn-descarga" download>Descargar Audio</a>
+    </div>
+  </div>
+
+  <script>
+    const VOCES = {
+      kokoro: new Array(
+        { id: "ef_dora", nombre: "Dora (Español Femenina - Kokoro)" },
+        { id: "em_alex", nombre: "Alex (Español Masculina - Kokoro)" },
+        { id: "em_santa", nombre: "Santa (Español Grave - Kokoro)" },
+        { id: "zf_xiaobei", nombre: "Xiaobei (Chino Femenina - Kokoro)" },
+        { id: "zm_yunjian", nombre: "Yunjian (Chino Masculina - Kokoro)" },
+        { id: "af_heart", nombre: "Heart (Inglés Femenina - Kokoro)" }
+      ),
+      edge: new Array(
+        { id: "es-VE-PaolaNeural", nombre: "Paola (Venezuela - Femenina)" },
+        { id: "es-VE-SebastianNeural", nombre: "Sebastián (Venezuela - Masculina)" },
+        { id: "es-MX-DaliaNeural", nombre: "Dalia (México - Natural)" },
+        { id: "es-MX-JorgeNeural", nombre: "Jorge (México - Masculina)" },
+        { id: "es-ES-ElviraNeural", nombre: "Elvira (España - Femenina)" },
+        { id: "es-AR-ElenaNeural", nombre: "Elena (Argentina - Femenina)" },
+        { id: "es-CO-SalomeNeural", nombre: "Salomé (Colombia - Femenina)" }
+      )
+    };
+
+    function actualizarVoces() {
+      const motor = document.getElementById("motorTts").value;
+      const sel = document.getElementById("vozTts");
+      sel.innerHTML = "";
+      VOCES.kokoro.concat(VOCES.edge).filter(v => VOCES[motor].includes(v)).forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = v.nombre;
+        sel.appendChild(opt);
+      });
+    }
+
+    function cambiarTab(nombre, btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("activo"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("activo"));
+      btn.classList.add("activo");
+      document.getElementById("tab-" + nombre).classList.add("activo");
+      document.getElementById("msgError").innerText = "";
+    }
+
+    function mostrarAudio(url, nombre) {
+      const caja = document.getElementById("cajaResultado");
+      const audio = document.getElementById("reproductor");
+      const link = document.getElementById("linkDescarga");
+      audio.src = url;
+      link.href = url;
+      link.download = nombre;
+      caja.style.display = "block";
+      audio.play();
+    }
+
+    async function generarVoz() {
+      const btn = document.getElementById("btnGen");
+      const err = document.getElementById("msgError");
+      err.innerText = "";
+      btn.disabled = true;
+      btn.innerText = "Generando audio... espera un momento";
+
+      const fd = new FormData();
+      fd.append("texto", document.getElementById("textoTts").value);
+      fd.append("motor", document.getElementById("motorTts").value);
+      fd.append("voz", document.getElementById("vozTts").value);
+      fd.append("velocidad", document.getElementById("velTts").value);
+
+      try {
+        const res = await fetch("/api/generar", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al generar");
+        mostrarAudio(data.url, data.archivo);
+      } catch (e) {
+        err.innerText = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Generar Audio Ilimitado";
+      }
+    }
+
+    async function clonarVoz() {
+      const btn = document.getElementById("btnClon");
+      const err = document.getElementById("msgError");
+      err.innerText = "";
+      const archivo = document.getElementById("muestraClon").files.item(0);
+      if (!archivo) { err.innerText = "Sube primero un audio de muestra."; return; }
+
+      btn.disabled = true;
+      btn.innerText = "Procesando clonación...";
+
+      const fd = new FormData();
+      fd.append("texto", document.getElementById("textoClon").value);
+      fd.append("consentimiento", document.getElementById("checkEtico").checked);
+      fd.append("tono", document.getElementById("tonoClon").value);
+      fd.append("formante", document.getElementById("formanteClon").value);
+      fd.append("muestra", archivo);
+
+      try {
+        const res = await fetch("/api/clonar", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al clonar");
+        mostrarAudio(data.url, data.archivo);
+      } catch (e) {
+        err.innerText = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Generar Voz Clonada";
+      }
+    }
+
+    async function editarAudio() {
+      const btn = document.getElementById("btnEdit");
+      const err = document.getElementById("msgError");
+      err.innerText = "";
+      const archivo = document.getElementById("archivoEdit").files.item(0);
+      if (!archivo) { err.innerText = "Sube un archivo de audio."; return; }
+
+      btn.disabled = true;
+      btn.innerText = "Editando con FFmpeg...";
+
+      const fd = new FormData();
+      fd.append("archivo", archivo);
+      fd.append("inicio", document.getElementById("inicioEdit").value);
+      fd.append("fin", document.getElementById("finEdit").value);
+      fd.append("velocidad", document.getElementById("velEdit").value);
+      fd.append("tono", document.getElementById("tonoEdit").value);
+      fd.append("formato", document.getElementById("formatoEdit").value);
+
+      try {
+        const res = await fetch("/api/editar", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al editar");
+        mostrarAudio(data.url, data.archivo);
+      } catch (e) {
+        err.innerText = e.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Procesar con FFmpeg";
+      }
+    }
+
+    actualizarVoces();
+    fetch("/api/estado").then(r => r.json()).then(d => {
+      document.getElementById("infoSistema").innerText = `Servidor activo | RAM libre: ${d.ram_libre_gb} GB | FFmpeg listo`;
+    }).catch(() => {});
+  </script>
+</body>
+</html>
